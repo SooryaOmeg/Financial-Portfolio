@@ -52,12 +52,22 @@ const elements = {
 
     // Toast
     toast: document.getElementById('toast'),
-    toastMessage: document.getElementById('toast-message')
+    toastMessage: document.getElementById('toast-message'),
+
+    // News elements
+    marketNews: document.getElementById('market-news'),
+    newsTabs: document.querySelectorAll('.news-tab'),
+    stockNewsModal: document.getElementById('stock-news-modal'),
+    stockNewsSymbol: document.getElementById('stock-news-symbol'),
+    stockNewsContainer: document.getElementById('stock-news-container'),
+    stockNewsModalClose: document.getElementById('stock-news-modal-close')
 };
 
 // State
 let currentDeleteId = null;
 let allAssets = [];
+let currentSortColumn = null;
+let currentSortDirection = 'asc';
 
 // ===================================
 // API Service
@@ -208,7 +218,7 @@ function renderAssetsTable(assets) {
 
         return `
             <tr data-id="${asset.id}">
-                <td class="symbol-cell">${asset.symbol}</td>
+                <td class="symbol-cell" onclick="openStockNews('${asset.symbol}')" title="Click for ${asset.symbol} news">${asset.symbol}</td>
                 <td>${truncate(asset.name, 30)}</td>
                 <td><span class="type-badge ${asset.type}">${formatAssetType(asset.type)}</span></td>
                 <td>${formatNumber(asset.quantity)}</td>
@@ -250,12 +260,66 @@ function formatAssetType(type) {
 }
 
 // ===================================
+// Sorting Functions
+// ===================================
+function sortAssets(column) {
+    // Toggle direction if same column, else start ascending
+    if (currentSortColumn === column) {
+        currentSortDirection = currentSortDirection === 'asc' ? 'desc' : 'asc';
+    } else {
+        currentSortColumn = column;
+        currentSortDirection = 'asc';
+    }
+
+    // Update header indicators
+    document.querySelectorAll('.assets-table th.sortable').forEach(th => {
+        th.classList.remove('asc', 'desc');
+        if (th.dataset.sort === column) {
+            th.classList.add(currentSortDirection);
+        }
+    });
+
+    // Sort the assets
+    const sortedAssets = [...allAssets].sort((a, b) => {
+        let aVal = a[column];
+        let bVal = b[column];
+
+        // Handle null/undefined
+        if (aVal == null) aVal = '';
+        if (bVal == null) bVal = '';
+
+        // String comparison for text fields
+        if (typeof aVal === 'string' && typeof bVal === 'string') {
+            const comparison = aVal.localeCompare(bVal);
+            return currentSortDirection === 'asc' ? comparison : -comparison;
+        }
+
+        // Numeric comparison
+        const numA = parseFloat(aVal) || 0;
+        const numB = parseFloat(bVal) || 0;
+
+        // For gainLoss, always prefer gains (higher is better)
+        // asc = best performers first (highest gain)
+        // desc = worst performers first (biggest loss)
+        if (column === 'gainLoss' || column === 'gainLossPercentage') {
+            return currentSortDirection === 'asc' ? numB - numA : numA - numB;
+        }
+
+        return currentSortDirection === 'asc' ? numA - numB : numB - numA;
+    });
+
+    renderAssetsTable(sortedAssets);
+}
+
+// ===================================
 // Modal Functions
 // ===================================
 function openAddModal() {
     elements.modalTitle.textContent = 'Add New Asset';
     elements.assetForm.reset();
     elements.assetId.value = '';
+    hideAllTypeFields();
+    updateFieldLabels('');
     elements.assetModal.classList.remove('hidden');
 }
 
@@ -268,12 +332,111 @@ function openEditModal(asset) {
     elements.assetQuantity.value = asset.quantity;
     elements.assetBuyPrice.value = asset.buyPrice;
     elements.assetPurchaseDate.value = asset.purchaseDate || '';
+    updateFieldLabels(asset.type);
+    showTypeSpecificFields(asset.type);
     elements.assetModal.classList.remove('hidden');
 }
 
 function closeModal() {
     elements.assetModal.classList.add('hidden');
     elements.assetForm.reset();
+    hideAllTypeFields();
+}
+
+// ===================================
+// Asset Type-Specific Field Handlers
+// ===================================
+function hideAllTypeFields() {
+    document.querySelectorAll('.type-specific-fields').forEach(el => {
+        el.classList.add('hidden');
+    });
+}
+
+function showTypeSpecificFields(assetType) {
+    hideAllTypeFields();
+
+    const fieldMappings = {
+        'BOND': 'bond-fields',
+        'REAL_ESTATE': 'real-estate-fields',
+        'CRYPTO': 'crypto-fields',
+        'MUTUAL_FUND': 'mutual-fund-fields'
+    };
+
+    const fieldId = fieldMappings[assetType];
+    if (fieldId) {
+        const fields = document.getElementById(fieldId);
+        if (fields) {
+            fields.classList.remove('hidden');
+        }
+    }
+}
+
+function updateFieldLabels(assetType) {
+    const symbolLabel = document.getElementById('symbol-label');
+    const quantityLabel = document.getElementById('quantity-label');
+    const priceLabel = document.getElementById('price-label');
+    const symbolInput = document.getElementById('asset-symbol');
+    const nameInput = document.getElementById('asset-name');
+
+    // Reset to defaults
+    if (symbolLabel) symbolLabel.textContent = 'Symbol';
+    if (quantityLabel) quantityLabel.textContent = 'Quantity';
+    if (priceLabel) priceLabel.textContent = 'Buy Price';
+    if (symbolInput) symbolInput.placeholder = 'e.g., AAPL';
+    if (nameInput) nameInput.placeholder = 'e.g., Apple Inc.';
+
+    // Update based on asset type
+    switch (assetType) {
+        case 'STOCK':
+            if (symbolInput) symbolInput.placeholder = 'e.g., AAPL, GOOGL';
+            if (nameInput) nameInput.placeholder = 'e.g., Apple Inc.';
+            break;
+        case 'BOND':
+            if (symbolLabel) symbolLabel.textContent = 'Bond ID';
+            if (symbolInput) symbolInput.placeholder = 'e.g., US10Y, CORP-001';
+            if (nameInput) nameInput.placeholder = 'e.g., Treasury Bond 10Y';
+            if (quantityLabel) quantityLabel.textContent = 'Face Value Units';
+            if (priceLabel) priceLabel.textContent = 'Purchase Price';
+            break;
+        case 'ETF':
+            if (symbolInput) symbolInput.placeholder = 'e.g., SPY, QQQ';
+            if (nameInput) nameInput.placeholder = 'e.g., S&P 500 ETF';
+            if (quantityLabel) quantityLabel.textContent = 'Shares';
+            break;
+        case 'MUTUAL_FUND':
+            if (symbolLabel) symbolLabel.textContent = 'Fund Code';
+            if (symbolInput) symbolInput.placeholder = 'e.g., VFINX, FXAIX';
+            if (nameInput) nameInput.placeholder = 'e.g., Vanguard 500 Index';
+            if (quantityLabel) quantityLabel.textContent = 'Units';
+            if (priceLabel) priceLabel.textContent = 'NAV at Purchase';
+            break;
+        case 'CRYPTO':
+            if (symbolLabel) symbolLabel.textContent = 'Ticker';
+            if (symbolInput) symbolInput.placeholder = 'e.g., BTC, ETH';
+            if (nameInput) nameInput.placeholder = 'e.g., Bitcoin';
+            if (quantityLabel) quantityLabel.textContent = 'Coins/Tokens';
+            break;
+        case 'REAL_ESTATE':
+            if (symbolLabel) symbolLabel.textContent = 'Property ID';
+            if (symbolInput) symbolInput.placeholder = 'e.g., PROP-001';
+            if (nameInput) nameInput.placeholder = 'e.g., Downtown Apartment';
+            if (quantityLabel) quantityLabel.textContent = 'Ownership %';
+            if (priceLabel) priceLabel.textContent = 'Purchase Price';
+            break;
+        case 'CASH':
+            if (symbolLabel) symbolLabel.textContent = 'Account ID';
+            if (symbolInput) symbolInput.placeholder = 'e.g., SAVINGS-001';
+            if (nameInput) nameInput.placeholder = 'e.g., Emergency Fund';
+            if (quantityLabel) quantityLabel.textContent = 'Amount';
+            if (priceLabel) priceLabel.textContent = 'Value per Unit';
+            break;
+    }
+}
+
+function handleAssetTypeChange() {
+    const selectedType = elements.assetType.value;
+    updateFieldLabels(selectedType);
+    showTypeSpecificFields(selectedType);
 }
 
 function openDeleteModal(id, name) {
@@ -361,6 +524,32 @@ async function deleteAsset(id) {
 }
 
 // ===================================
+// Theme Functions
+// ===================================
+function initTheme() {
+    const savedTheme = localStorage.getItem('theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+    updateThemeIcon(savedTheme);
+}
+
+function toggleTheme() {
+    const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', newTheme);
+    localStorage.setItem('theme', newTheme);
+    updateThemeIcon(newTheme);
+    // Refresh charts to apply new theme colors
+    loadPortfolioData();
+}
+
+function updateThemeIcon(theme) {
+    const themeIcon = document.querySelector('.theme-icon');
+    if (themeIcon) {
+        themeIcon.textContent = theme === 'dark' ? '🌙' : '☀️';
+    }
+}
+
+// ===================================
 // Global Functions (for onclick handlers)
 // ===================================
 window.editAsset = function (id) {
@@ -378,11 +567,23 @@ window.confirmDelete = function (id, name) {
 // Event Listeners
 // ===================================
 document.addEventListener('DOMContentLoaded', () => {
+    // Initialize theme from localStorage
+    initTheme();
+
     // Load initial data
     loadPortfolioData();
 
+    // Theme toggle
+    const themeToggle = document.getElementById('theme-toggle');
+    if (themeToggle) {
+        themeToggle.addEventListener('click', toggleTheme);
+    }
+
     // Add Asset button
     elements.addAssetBtn.addEventListener('click', openAddModal);
+
+    // Asset type change handler for dynamic fields
+    elements.assetType.addEventListener('change', handleAssetTypeChange);
 
     // Modal close buttons
     elements.modalCloseBtn.addEventListener('click', closeModal);
@@ -431,6 +632,13 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             renderAssetsTable(allAssets);
         }
+    });
+
+    // Sortable table headers
+    document.querySelectorAll('.assets-table th.sortable').forEach(th => {
+        th.addEventListener('click', () => {
+            sortAssets(th.dataset.sort);
+        });
     });
 
     // CSV upload controls
@@ -486,6 +694,160 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.key === 'Escape') {
             closeModal();
             closeDeleteModal();
+            closeStockNewsModal();
         }
     });
+
+    // ===================================
+    // News Event Listeners
+    // ===================================
+
+    // Load market news on page load
+    loadMarketNews('crypto');
+
+    // News tabs
+    elements.newsTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            elements.newsTabs.forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            loadMarketNews(tab.dataset.category);
+        });
+    });
+
+    // Stock news modal close
+    if (elements.stockNewsModalClose) {
+        elements.stockNewsModalClose.addEventListener('click', closeStockNewsModal);
+    }
+    if (elements.stockNewsModal) {
+        elements.stockNewsModal.querySelector('.modal-backdrop').addEventListener('click', closeStockNewsModal);
+    }
 });
+
+// ===================================
+// News Functions
+// ===================================
+
+async function loadMarketNews(category = 'general') {
+    if (!elements.marketNews) return;
+
+    elements.marketNews.innerHTML = `
+        <div class="news-loading">
+            <div class="loading-spinner"></div>
+            <span>Loading ${category} news...</span>
+        </div>
+    `;
+
+    try {
+        const response = await api.get(`/news/market?category=${category}`);
+        if (response.success && response.data && response.data.length > 0) {
+            renderMarketNews(response.data);
+        } else {
+            elements.marketNews.innerHTML = '<div class="news-empty">No news available at the moment.</div>';
+        }
+    } catch (error) {
+        console.error('Error loading market news:', error);
+        elements.marketNews.innerHTML = '<div class="news-empty">Failed to load news. Please try again later.</div>';
+    }
+}
+
+function renderMarketNews(newsItems) {
+    elements.marketNews.innerHTML = newsItems.slice(0, 10).map(news => `
+        <a href="${news.url}" target="_blank" rel="noopener noreferrer" class="news-card">
+            ${news.image ?
+            `<img src="${news.image}" alt="" class="news-card-image" onerror="this.classList.add('placeholder'); this.outerHTML='<div class=\\'news-card-image placeholder\\'>📰</div>'">` :
+            '<div class="news-card-image placeholder">📰</div>'
+        }
+            <div class="news-card-content">
+                <div class="news-card-headline">${escapeHtml(news.headline)}</div>
+                <div class="news-card-meta">
+                    <span class="news-card-source">${escapeHtml(news.source || 'News')}</span>
+                    <span class="news-card-time">${formatTimeAgo(news.datetime)}</span>
+                </div>
+            </div>
+        </a>
+    `).join('');
+}
+
+async function loadStockNews(symbol) {
+    if (!elements.stockNewsContainer) return;
+
+    elements.stockNewsContainer.innerHTML = `
+        <div class="news-loading">
+            <div class="loading-spinner"></div>
+            <span>Loading ${symbol} news...</span>
+        </div>
+    `;
+
+    try {
+        const response = await api.get(`/news/company/${symbol}`);
+        if (response.success && response.data && response.data.length > 0) {
+            renderStockNews(response.data);
+        } else {
+            elements.stockNewsContainer.innerHTML = `
+                <div class="news-empty">No recent news found for ${symbol}.</div>
+            `;
+        }
+    } catch (error) {
+        console.error('Error loading stock news:', error);
+        elements.stockNewsContainer.innerHTML = `
+            <div class="news-empty">Failed to load news for ${symbol}. Please try again later.</div>
+        `;
+    }
+}
+
+function renderStockNews(newsItems) {
+    elements.stockNewsContainer.innerHTML = newsItems.slice(0, 15).map(news => `
+        <a href="${news.url}" target="_blank" rel="noopener noreferrer" class="stock-news-item">
+            ${news.image ?
+            `<img src="${news.image}" alt="" class="stock-news-thumb" onerror="this.style.display='none'">` :
+            ''
+        }
+            <div class="stock-news-info">
+                <div class="stock-news-headline">${escapeHtml(news.headline)}</div>
+                ${news.summary ? `<div class="stock-news-summary">${escapeHtml(truncate(news.summary, 150))}</div>` : ''}
+                <div class="stock-news-meta">
+                    <span class="stock-news-source">${escapeHtml(news.source || 'News')}</span>
+                    <span class="stock-news-time">${formatTimeAgo(news.datetime)}</span>
+                </div>
+            </div>
+        </a>
+    `).join('');
+}
+
+function openStockNewsModal(symbol) {
+    if (!elements.stockNewsModal) return;
+    elements.stockNewsSymbol.textContent = symbol;
+    elements.stockNewsModal.classList.remove('hidden');
+    loadStockNews(symbol);
+}
+
+function closeStockNewsModal() {
+    if (elements.stockNewsModal) {
+        elements.stockNewsModal.classList.add('hidden');
+    }
+}
+
+// Global function for onclick handler
+window.openStockNews = function (symbol) {
+    openStockNewsModal(symbol);
+};
+
+function formatTimeAgo(timestamp) {
+    if (!timestamp) return '';
+
+    const seconds = Math.floor((Date.now() / 1000) - timestamp);
+
+    if (seconds < 60) return 'just now';
+    if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+    if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+    if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
+
+    return new Date(timestamp * 1000).toLocaleDateString();
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}

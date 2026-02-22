@@ -1,22 +1,25 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Portfolio Manager - Track your investments with real-time data and beautiful visualizations">
+    <meta name="description"
+        content="Portfolio Manager - Track your investments with real-time data and beautiful visualizations">
     <title>Portfolio Manager | Dashboard</title>
-    
+
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    
+
     <!-- ApexCharts -->
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.45.1/dist/apexcharts.min.js"></script>
-    
+
     <!-- Custom Styles -->
     <link rel="stylesheet" href="css/styles.css">
 </head>
+
 <body>
     <!-- Navigation -->
     <nav class="navbar">
@@ -25,9 +28,13 @@
             <span class="brand-text">Portfolio Manager</span>
         </div>
         <div class="nav-links">
-            <a href="#dashboard" class="nav-link active">Dashboard</a>
+            <a href="index.html" class="nav-link active">Dashboard</a>
             <a href="#assets" class="nav-link">Assets</a>
+            <a href="stock.html" class="nav-link">Stock Analysis</a>
             <a href="/swagger-ui.html" class="nav-link" target="_blank">API Docs</a>
+            <button id="theme-toggle" class="theme-toggle" title="Toggle theme">
+                <span class="theme-icon">🌙</span>
+            </button>
         </div>
     </nav>
 
@@ -97,6 +104,26 @@
             </div>
         </section>
 
+        <!-- Market News Section -->
+        <section class="section news-section">
+            <div class="section-header">
+                <h2 class="section-title">📰 Market News</h2>
+                <div class="news-tabs">
+                    <button class="news-tab" data-category="forex">Forex</button>
+                    <button class="news-tab active" data-category="crypto">Crypto</button>
+                    <button class="news-tab" data-category="merger">M&A</button>
+                </div>
+            </div>
+            <div class="news-ticker-container">
+                <div id="market-news" class="news-ticker">
+                    <div class="news-loading">
+                        <div class="loading-spinner"></div>
+                        <span>Loading market news...</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
         <!-- Assets Table Section -->
         <section id="assets" class="section">
             <div class="section-header">
@@ -127,14 +154,19 @@
                     <table id="assets-table" class="assets-table">
                         <thead>
                             <tr>
-                                <th>Symbol</th>
-                                <th>Name</th>
-                                <th>Type</th>
-                                <th>Quantity</th>
-                                <th>Buy Price</th>
-                                <th>Current Price</th>
-                                <th>Current Value</th>
-                                <th>Gain/Loss</th>
+                                <th class="sortable" data-sort="symbol">Symbol <span class="sort-indicator"></span></th>
+                                <th class="sortable" data-sort="name">Name <span class="sort-indicator"></span></th>
+                                <th class="sortable" data-sort="type">Type <span class="sort-indicator"></span></th>
+                                <th class="sortable" data-sort="quantity">Quantity <span class="sort-indicator"></span>
+                                </th>
+                                <th class="sortable" data-sort="buyPrice">Buy Price <span class="sort-indicator"></span>
+                                </th>
+                                <th class="sortable" data-sort="currentPrice">Current Price <span
+                                        class="sort-indicator"></span></th>
+                                <th class="sortable" data-sort="currentValue">Current Value <span
+                                        class="sort-indicator"></span></th>
+                                <th class="sortable" data-sort="gainLoss">Gain/Loss <span class="sort-indicator"></span>
+                                </th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -162,17 +194,6 @@
             </div>
             <form id="asset-form" class="modal-form">
                 <input type="hidden" id="asset-id">
-                
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="asset-symbol">Symbol *</label>
-                        <input type="text" id="asset-symbol" required placeholder="e.g., AAPL" maxlength="20">
-                    </div>
-                    <div class="form-group">
-                        <label for="asset-name">Name *</label>
-                        <input type="text" id="asset-name" required placeholder="e.g., Apple Inc." maxlength="100">
-                    </div>
-                </div>
 
                 <div class="form-row">
                     <div class="form-group">
@@ -189,19 +210,100 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="asset-quantity">Quantity *</label>
-                        <input type="number" id="asset-quantity" required step="0.0001" min="0.0001" placeholder="0.00">
+                        <label for="asset-purchase-date">Purchase Date *</label>
+                        <input type="date" id="asset-purchase-date" required>
+                    </div>
+                </div>
+
+                <!-- Common fields for all asset types -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="asset-symbol"><span id="symbol-label">Symbol</span> *</label>
+                        <input type="text" id="asset-symbol" required placeholder="e.g., AAPL" maxlength="20">
+                    </div>
+                    <div class="form-group">
+                        <label for="asset-name">Name *</label>
+                        <input type="text" id="asset-name" required placeholder="e.g., Apple Inc." maxlength="100">
                     </div>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label for="asset-buy-price">Buy Price *</label>
-                        <input type="number" id="asset-buy-price" required step="0.01" min="0.01" placeholder="0.00">
+                        <label for="asset-quantity"><span id="quantity-label">Quantity</span> *</label>
+                        <input type="number" id="asset-quantity" required step="0.0001" min="0.0001" placeholder="0.00">
                     </div>
                     <div class="form-group">
-                        <label for="asset-purchase-date">Purchase Date</label>
-                        <input type="date" id="asset-purchase-date">
+                        <label for="asset-buy-price"><span id="price-label">Buy Price</span> *</label>
+                        <input type="number" id="asset-buy-price" required step="0.01" min="0.01" placeholder="0.00">
+                    </div>
+                </div>
+
+                <!-- Bond-specific fields -->
+                <div id="bond-fields" class="type-specific-fields hidden">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="bond-coupon-rate">Coupon Rate (%)</label>
+                            <input type="number" id="bond-coupon-rate" step="0.01" min="0" placeholder="e.g., 5.5">
+                        </div>
+                        <div class="form-group">
+                            <label for="bond-maturity-date">Maturity Date</label>
+                            <input type="date" id="bond-maturity-date">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Real Estate-specific fields -->
+                <div id="real-estate-fields" class="type-specific-fields hidden">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="property-type">Property Type</label>
+                            <select id="property-type">
+                                <option value="">Select...</option>
+                                <option value="residential">Residential</option>
+                                <option value="commercial">Commercial</option>
+                                <option value="land">Land</option>
+                                <option value="reit">REIT</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="property-location">Location</label>
+                            <input type="text" id="property-location" placeholder="City, State" maxlength="100">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Crypto-specific fields -->
+                <div id="crypto-fields" class="type-specific-fields hidden">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="crypto-wallet">Wallet/Exchange</label>
+                            <input type="text" id="crypto-wallet" placeholder="e.g., Coinbase, Ledger" maxlength="50">
+                        </div>
+                        <div class="form-group">
+                            <label for="crypto-network">Network</label>
+                            <input type="text" id="crypto-network" placeholder="e.g., Ethereum, BSC" maxlength="50">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mutual Fund-specific fields -->
+                <div id="mutual-fund-fields" class="type-specific-fields hidden">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="fund-category">Fund Category</label>
+                            <select id="fund-category">
+                                <option value="">Select...</option>
+                                <option value="equity">Equity</option>
+                                <option value="debt">Debt</option>
+                                <option value="hybrid">Hybrid</option>
+                                <option value="index">Index</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="fund-expense-ratio">Expense Ratio (%)</label>
+                            <input type="number" id="fund-expense-ratio" step="0.01" min="0" max="5"
+                                placeholder="e.g., 0.5">
+                        </div>
                     </div>
                 </div>
 
@@ -232,6 +334,25 @@
         </div>
     </div>
 
+    <!-- Stock News Modal -->
+    <div id="stock-news-modal" class="modal hidden">
+        <div class="modal-backdrop"></div>
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3><span id="stock-news-symbol">AAPL</span> - Latest News</h3>
+                <button class="modal-close" id="stock-news-modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="stock-news-container" class="stock-news-list">
+                    <div class="news-loading">
+                        <div class="loading-spinner"></div>
+                        <span>Loading news...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="toast" class="toast hidden">
         <span id="toast-message"></span>
@@ -241,4 +362,5 @@
     <script src="js/app.js"></script>
     <script src="js/charts.js"></script>
 </body>
+
 </html>
