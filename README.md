@@ -1,5 +1,8 @@
 # Financial Portfolio Manager
 
+<img width="1536" height="1024" alt="image" src="https://github.com/user-attachments/assets/08267e14-7514-4ce2-98b9-910ce452abe1" />
+
+
 A full-stack financial portfolio management application built with Java Spring Boot, MySQL, and a modern JavaScript frontend.
 
 ## Features
